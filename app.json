@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "PawMatch",
+    "slug": "pawmatch",
+    "scheme": "pawmatch",
+    "version": "1.6.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFC82C"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.pawmatch.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "PawMatch uses your photos so you can add pictures of your pet.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "PawMatch uses your approximate location to show pets, shops and clinics near you, and to pin your business on the map."
+      },
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.pawmatch.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFC82C"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PawMatch uses your photos so you can add pictures of your pet.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PawMatch uses your approximate location to show pets, shops and clinics near you, and to pin your business on the map.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FFC82C"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {}
+    },
+    "icon": "./assets/icon.png"
+  }
+}
