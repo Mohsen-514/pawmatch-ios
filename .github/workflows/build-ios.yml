@@ -1,0 +1,125 @@
+# Builds the iPhone (iOS) version of PawMatch on GitHub's free Mac server, then opens it on an
+# iPhone simulator and takes screenshots (Maestro). No Apple account and no money needed.
+# Start it from GitHub: Actions tab → "Build and test iPhone app" → Run workflow.
+#
+# NOTE: this makes a SIMULATOR build (runs on a Mac's iPhone simulator). Putting the app on a real
+# iPhone (TestFlight / App Store) needs an Apple Developer account (paid, 99 USD a year) — that
+# step is NOT here and waits for Mohsen's approval and account.
+name: Build and test iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: "Which test: smoke (open the app, sign-in page, Arabic), screens (screenshot of every page) or none (build only)"
+        required: false
+        default: smoke
+      device:
+        description: "iPhone simulator to use"
+        required: false
+        default: "iPhone 16"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install packages
+        run: npm install
+      - name: Check the code for type errors
+        continue-on-error: true
+        run: npx tsc --noEmit
+      - name: Make the iOS project (Expo prebuild)
+        run: npx expo prebuild --platform ios --clean --no-install
+      - name: Install iOS libraries (CocoaPods)
+        working-directory: ios
+        run: pod install
+      - name: Build the app for the iPhone simulator (no signing)
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          echo "Workspace $WS, scheme $SCHEME"
+          set -o pipefail
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -40
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          (cd "$(dirname "$APP")" && zip -qry "$RUNNER_TEMP/PawMatch-ios-simulator.zip" "$(basename "$APP")")
+          ls -l "$RUNNER_TEMP/PawMatch-ios-simulator.zip"
+          echo "iPhone simulator app built: $(jq -r .expo.version app.json)" >> "$GITHUB_STEP_SUMMARY"
+      # A real-iPhone file (.ipa), NOT signed. Install it on your own iPhone with Sideloadly or AltStore
+      # and your free Apple ID (no paid account; the app must be re-installed every 7 days).
+      # Push-notification permission (aps-environment) is removed because free Apple IDs can't sign it;
+      # the app's appointment reminders are local notifications and still work.
+      - name: Build the iPhone file (.ipa, unsigned) for testing on your own phone
+        run: |
+          for e in ios/*/*.entitlements; do /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$e" 2>/dev/null || true; done
+          WS=$(ls -d ios/*.xcworkspace | head -1); SCHEME=$(basename "$WS" .xcworkspace)
+          set -o pipefail
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd-device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" COMPILER_INDEX_STORE_ENABLE=NO build | tail -30
+          DAPP=$(ls -d "$RUNNER_TEMP"/dd-device/Build/Products/Release-iphoneos/*.app | head -1)
+          V=$(jq -r .expo.version app.json)
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" && cp -R "$DAPP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/PawMatch-$V.ipa" Payload)
+          ls -l "$RUNNER_TEMP/PawMatch-$V.ipa"
+          echo "iPhone file built: PawMatch-$V.ipa (unsigned, install with Sideloadly)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the iPhone file (.ipa) (download from this run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ${{ runner.temp }}/PawMatch-*.ipa
+      - name: Keep the iPhone simulator app (download from this run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: ${{ runner.temp }}/PawMatch-ios-simulator.zip
+      - name: Start the iPhone simulator and install the app
+        if: ${{ inputs.flow != 'none' }}
+        env:
+          DEVICE: ${{ inputs.device }}
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r --arg d "$DEVICE" '[.devices[][] | select(.name==$d)][0].udid')
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name|test("^iPhone"))][0].udid')
+          fi
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl addmedia "$UDID" .maestro/real/test-pet.jpg || true
+          xcrun simctl privacy "$UDID" grant photos com.pawmatch.app || true
+          xcrun simctl privacy "$UDID" grant location com.pawmatch.app || true
+          xcrun simctl launch "$UDID" com.pawmatch.app; sleep 20; xcrun simctl terminate "$UDID" com.pawmatch.app || true
+      - name: Install Maestro
+        if: ${{ inputs.flow != 'none' }}
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Use the app on the simulator and take screenshots
+        if: ${{ inputs.flow != 'none' }}
+        env:
+          RUN: ${{ github.run_id }}
+        run: |
+          F=.maestro/ios/${{ inputs.flow }}.yaml
+          [ -f "$F" ] || F=.maestro/real/${{ inputs.flow }}.yaml
+          maestro --device "$UDID" test "$F" --format junit --output "$RUNNER_TEMP/maestro-report.xml" \
+            -e EMAIL_A=qa-ios-$RUN@pawmatch.test -e PASSWORD=QaTest-$RUN -e PET_A=Iris$(echo $RUN | tr -s 0-9 a-j) \
+          || (xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/now.png"; maestro --device "$UDID" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)" *: *"[^"]+"' | sort -u | head -60; exit 1)
+      - name: Keep screenshots and the report
+        if: ${{ always() && inputs.flow != 'none' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: |
+            ${{ runner.temp }}/maestro-report.xml
+            ${{ runner.temp }}/now.png
+            ~/.maestro/tests/
+            .maestro/**/*.png
+          if-no-files-found: ignore
