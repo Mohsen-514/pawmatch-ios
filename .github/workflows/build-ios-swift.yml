@@ -1,0 +1,66 @@
+# Builds and tests the Swift (SwiftUI, MVVM) iPhone app in ios-native/ on GitHub's free Mac server.
+# Actions tab → "Build and test iPhone app (Swift)" → Run workflow.
+# Makes: unit test results, an iPhone simulator app, and an UNSIGNED real-iPhone file (.ipa) for Sideloadly.
+# Putting it on TestFlight / the App Store needs a paid Apple Developer account (not done here).
+name: Build and test iPhone app (Swift)
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "iPhone simulator for the tests"
+        required: false
+        default: "iPhone 16"
+permissions:
+  contents: read
+jobs:
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project (XcodeGen)
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Unit tests (ViewModels) on the iPhone simulator
+        env:
+          DEVICE: ${{ inputs.device || 'iPhone 16' }}
+        run: |
+          set -o pipefail
+          xcodebuild test -project PawMatch.xcodeproj -scheme PawMatch \
+            -destination "platform=iOS Simulator,name=$DEVICE" -derivedDataPath "$RUNNER_TEMP/dd-test" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/test.log"
+      - name: Build the iPhone file (.ipa, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project PawMatch.xcodeproj -scheme PawMatch -configuration Release -sdk iphoneos \
+            -destination "generic/platform=iOS" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|\*\* BUILD" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/build.log"
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" && cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/PawMatch-Swift.ipa" Payload)
+          ls -l "$RUNNER_TEMP/PawMatch-Swift.ipa"
+      - name: Show build and test results on the run page
+        if: always()
+        run: |
+          {
+            echo "## Swift app"
+            for f in "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/build.log"; do
+              [ -f "$f" ] || continue
+              echo "### $(basename "$f")"
+              grep -E "\*\* (TEST|BUILD) (SUCCEEDED|FAILED)|Executed [0-9]+ test" "$f" | tail -3 || true
+              grep -E "error:" "$f" | sed -E 's#^.*/ios-native/##' | sort -u | head -40 | sed 's/^/- /' || true
+              grep -E "Test Case .* failed" "$f" | head -20 | sed 's/^/- /' || true
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the iPhone file (.ipa)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-swift-ipa
+          path: ${{ runner.temp }}/PawMatch-Swift.ipa
