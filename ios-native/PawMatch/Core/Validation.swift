@@ -13,7 +13,7 @@ enum Validation {
     /// A real name: 2...max letters, not only numbers or symbols.
     static func name(_ s: String, max: Int) -> String? {
         let v = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        if v.count < 2 { return "Too short" }
+        if v.isEmpty { return "Required" }
         if v.count > max { return "Too long" }
         if v.range(of: #"^[0-9\s\p{P}\p{S}]+$"#, options: .regularExpression) != nil { return "Use letters" }
         return nil
