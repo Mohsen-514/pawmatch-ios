@@ -141,4 +141,21 @@ final class ExploreTests: XCTestCase {
         XCTAssertTrue(ProfileViewModel.incomplete(pet))
         XCTAssertGreaterThan(ProfileViewModel.completion(pet, city: "Cairo"), 0)
     }
+
+    func testProviderSignupNeedsName() async {
+        let vm = AuthViewModel(auth: FakeAuth())
+        vm.open(.signUpProvider)
+        vm.email = "biz@example.com"; vm.password = "a-good-password-1"
+        await vm.submit()
+        XCTAssertNotNil(vm.nameError)
+        PendingSignup.clear()
+    }
+
+    func testProviderProfileDecodes() throws {
+        let json = #"{"id":"u1","name":"Biz","account_type":"provider"}"#.data(using: .utf8)!
+        let p = try JSONDecoder().decode(UserProfile.self, from: json)
+        XCTAssertTrue(p.isProvider)
+        let o = try JSONDecoder().decode(UserProfile.self, from: #"{"id":"u2","name":"Mona"}"#.data(using: .utf8)!)
+        XCTAssertFalse(o.isProvider)
+    }
 }
