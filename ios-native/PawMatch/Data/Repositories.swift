@@ -21,6 +21,11 @@ protocol ProfileRepository: AnyObject {
     func myProfile(uid: String) async throws -> UserProfile?
     func saveBasics(uid: String, name: String, city: String) async throws
     func reportDevice(version: String) async throws
+    func setAccountType(uid: String, name: String, type: String) async throws
+}
+
+extension ProfileRepository {
+    func setAccountType(uid: String, name: String, type: String) async throws {}
 }
 
 protocol PetRepository: AnyObject {

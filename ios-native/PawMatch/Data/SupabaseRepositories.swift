@@ -47,6 +47,10 @@ final class SupabaseAuthRepository: AuthRepository {
 // MARK: - My profile
 
 private struct BasicsRow: Encodable { let id: String; let name: String; let city: String }
+private struct AccountRow: Encodable {
+    let id: String; let name: String; let accountType: String
+    enum CodingKeys: String, CodingKey { case id, name; case accountType = "account_type" }
+}
 private struct DeviceParams: Encodable { let p: String; let v: String }
 
 final class SupabaseProfileRepository: ProfileRepository {
@@ -60,6 +64,10 @@ final class SupabaseProfileRepository: ProfileRepository {
 
     func saveBasics(uid: String, name: String, city: String) async throws {
         try await s.client.from("profiles").upsert(BasicsRow(id: uid, name: name, city: city)).execute()
+    }
+
+    func setAccountType(uid: String, name: String, type: String) async throws {
+        try await s.client.from("profiles").upsert(AccountRow(id: uid, name: name, accountType: type)).execute()
     }
 
     func reportDevice(version: String) async throws {

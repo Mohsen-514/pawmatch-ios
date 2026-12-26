@@ -193,7 +193,7 @@ final class SupabaseBusinessRepository: BusinessRepository {
     func list() async throws -> [Business] {
         let rows: [Business] = try await s.client.from("businesses").select().order("verified", ascending: false)
             .order("created_at", ascending: false).limit(100).execute().value
-        return rows.filter { $0.liveUntil > Format.nowMs() }
+        return rows.filter(\.isLive)
     }
     func get(id: String) async throws -> Business? {
         let rows: [Business] = try await s.client.from("businesses").select().eq("id", value: id).limit(1).execute().value
