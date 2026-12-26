@@ -3,6 +3,7 @@ import Supabase
 
 /// The one Supabase client of the app.
 final class SupabaseService {
+    static let shared = SupabaseService()
     let client = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabaseKey)
 }
 
@@ -74,7 +75,20 @@ private struct DiscoverParams: Encodable {
     let myPet: String
     let exclude: [String]
     let lim: Int
-    enum CodingKeys: String, CodingKey { case exclude, lim; case myPet = "my_pet" }
+    var wantSpecies: String? = nil
+    var wantGender: String? = nil
+    var wantLook: String? = nil
+    var maxKm: Int? = nil
+    enum CodingKeys: String, CodingKey {
+        case exclude, lim
+        case myPet = "my_pet", wantSpecies = "want_species", wantGender = "want_gender", wantLook = "want_look", maxKm = "max_km"
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(myPet, forKey: .myPet); try c.encode(exclude, forKey: .exclude); try c.encode(lim, forKey: .lim)
+        try c.encode(wantSpecies, forKey: .wantSpecies); try c.encode(wantGender, forKey: .wantGender)
+        try c.encode(wantLook, forKey: .wantLook); try c.encode(maxKm, forKey: .maxKm)
+    }
 }
 private struct MyPetParam: Encodable {
     let myPet: String
@@ -93,6 +107,8 @@ private struct PetReportRow: Encodable {
     enum CodingKeys: String, CodingKey { case reason; case reporterId = "reporter_id", petId = "pet_id" }
 }
 
+private struct PhotosUpdate: Encodable { let photo: String?; let photos: [String] }
+
 final class SupabasePetRepository: PetRepository {
     private let s: SupabaseService
     init(_ s: SupabaseService) { self.s = s }
@@ -107,7 +123,13 @@ final class SupabasePetRepository: PetRepository {
     }
 
     func discover(myPetId: String, exclude: [String], limit: Int) async throws -> [Pet] {
-        try await s.client.rpc("discover_pets2", params: DiscoverParams(myPet: myPetId, exclude: exclude, lim: limit)).execute().value
+        try await discover(myPetId: myPetId, exclude: exclude, limit: limit, filters: .none)
+    }
+
+    func discover(myPetId: String, exclude: [String], limit: Int, filters f: DiscoverFilters) async throws -> [Pet] {
+        let p = DiscoverParams(myPet: myPetId, exclude: exclude, lim: limit, wantSpecies: f.species.isEmpty ? nil : f.species,
+                               wantGender: f.gender.isEmpty ? nil : f.gender, wantLook: f.look.isEmpty ? nil : f.look, maxKm: f.km > 0 ? f.km : nil)
+        return try await s.client.rpc("discover_pets2", params: p).execute().value
     }
 
     func bringBackPassed(myPetId: String) async throws -> Int {
@@ -141,13 +163,22 @@ final class SupabasePetRepository: PetRepository {
     func report(reporter: String, petId: String, reason: String) async throws {
         try await s.client.from("reports").insert(PetReportRow(reporterId: reporter, petId: petId, reason: reason)).execute()
     }
+
+    func setPhotos(petId: String, photo: String?, photos: [String]) async throws {
+        try await s.client.from("pets").update(PhotosUpdate(photo: photo, photos: Array(photos.prefix(5)))).eq("id", value: petId).execute()
+    }
+
+    func delete(petId: String) async throws { try await s.client.from("pets").delete().eq("id", value: petId).execute() }
+
+    func update(petId: String, _ pet: NewPet) async throws { try await s.client.from("pets").update(pet).eq("id", value: petId).execute() }
 }
 
 // MARK: - Chats
 
 private struct MessageRow: Encodable {
-    let matchId: String, senderId: String, text: String, at: Double
-    enum CodingKeys: String, CodingKey { case text, at; case matchId = "match_id", senderId = "sender_id" }
+    let matchId: String, senderId: String, text: String?, at: Double
+    var image: String? = nil
+    enum CodingKeys: String, CodingKey { case text, at, image; case matchId = "match_id", senderId = "sender_id" }
 }
 private struct MatchParam: Encodable { let match: String }
 
@@ -170,6 +201,12 @@ final class SupabaseChatRepository: ChatRepository {
     func send(matchId: String, sender: String, text: String) async throws {
         try await s.client.from("messages").insert(MessageRow(matchId: matchId, senderId: sender, text: text, at: Format.nowMs())).execute()
     }
+
+    func sendImage(matchId: String, sender: String, image: String) async throws {
+        try await s.client.from("messages").insert(MessageRow(matchId: matchId, senderId: sender, text: nil, at: Format.nowMs(), image: image)).execute()
+    }
+
+    func extend(matchId: String) async throws { try await s.client.rpc("extend_match", params: MatchParam(match: matchId)).execute() }
 
     func markRead(matchId: String) async throws {
         try await s.client.rpc("mark_read", params: MatchParam(match: matchId)).execute()

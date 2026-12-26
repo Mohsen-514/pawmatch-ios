@@ -34,6 +34,29 @@ protocol PetRepository: AnyObject {
     func likedYou(myPetId: String) async throws -> [Pet]
     func create(_ pet: NewPet) async throws -> String
     func report(reporter: String, petId: String, reason: String) async throws
+    func setPhotos(petId: String, photo: String?, photos: [String]) async throws
+    func delete(petId: String) async throws
+    func update(petId: String, _ pet: NewPet) async throws
+    func discover(myPetId: String, exclude: [String], limit: Int, filters: DiscoverFilters) async throws -> [Pet]
+}
+
+/// Discover filters (empty = any).
+struct DiscoverFilters: Equatable {
+    var species = ""
+    var gender = ""
+    var look = ""
+    var km = 0
+    static let none = DiscoverFilters()
+    var count: Int { [!species.isEmpty, !gender.isEmpty, !look.isEmpty, km > 0].filter { $0 }.count }
+}
+
+extension PetRepository {
+    func setPhotos(petId: String, photo: String?, photos: [String]) async throws {}
+    func delete(petId: String) async throws {}
+    func update(petId: String, _ pet: NewPet) async throws {}
+    func discover(myPetId: String, exclude: [String], limit: Int, filters: DiscoverFilters) async throws -> [Pet] {
+        try await discover(myPetId: myPetId, exclude: exclude, limit: limit)
+    }
 }
 
 protocol ChatRepository: AnyObject {
@@ -42,6 +65,13 @@ protocol ChatRepository: AnyObject {
     func send(matchId: String, sender: String, text: String) async throws
     func markRead(matchId: String) async throws
     func close(matchId: String) async throws
+    func sendImage(matchId: String, sender: String, image: String) async throws
+    func extend(matchId: String) async throws
+}
+
+extension ChatRepository {
+    func sendImage(matchId: String, sender: String, image: String) async throws {}
+    func extend(matchId: String) async throws {}
 }
 
 protocol OwnerRepository: AnyObject {
@@ -73,7 +103,7 @@ final class AppEnvironment {
     }
 
     private convenience init() {
-        let s = SupabaseService()
+        let s = SupabaseService.shared
         self.init(auth: SupabaseAuthRepository(s), profiles: SupabaseProfileRepository(s), pets: SupabasePetRepository(s),
                   chats: SupabaseChatRepository(s), owners: SupabaseOwnerRepository(s), photos: CloudinaryUploader())
     }
