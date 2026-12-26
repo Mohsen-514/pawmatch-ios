@@ -7,6 +7,8 @@ final class SessionStore: ObservableObject {
     @Published private(set) var profile: UserProfile?
     @Published private(set) var pets: [Pet] = []
     @Published var activePetId: String?
+    /// After the first pet: the optional owner profile step.
+    @Published var showOwnerIntro = false
     @Published private(set) var ready = false
     @Published private(set) var loadError: String?
 

@@ -35,6 +35,8 @@ struct RootView: View {
                 ErrorStateView(message: error) { Task { await session.reload() } }
             } else if session.pets.isEmpty {
                 AddPetView()
+            } else if session.showOwnerIntro {
+                OwnerIntroView()
             } else {
                 MainTabView()
             }
@@ -52,6 +54,8 @@ struct MainTabView: View {
                 .tabItem { Label(t("Liked you"), systemImage: "heart") }
             ChatsView()
                 .tabItem { Label(t("Chats"), systemImage: "bubble.left.and.bubble.right") }
+            ExploreView()
+                .tabItem { Label(t("Explore"), systemImage: "safari") }
             ProfileView()
                 .tabItem { Label(t("Profile"), systemImage: "person") }
         }
