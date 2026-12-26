@@ -47,8 +47,17 @@ final class SessionStore: ObservableObject {
         do {
             async let p = profiles.myProfile(uid: uid)
             async let list = petRepo.myPets(owner: uid)
-            profile = try await p
+            var prof = try await p
             pets = try await list
+            // 1.6.2: someone who signed up as a service provider (maybe before confirming their email)
+            if let pending = PendingSignup.load() {
+                if pending.email.lowercased() == (user?.email ?? "").lowercased(), prof?.isProvider != true {
+                    try? await profiles.setAccountType(uid: uid, name: pending.name, type: "provider")
+                    prof = try await profiles.myProfile(uid: uid)
+                }
+                PendingSignup.clear()
+            }
+            profile = prof
             loadError = nil
             try? await profiles.reportDevice(version: Config.appVersion)
         } catch {
@@ -57,6 +66,21 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    /// A service provider account: opens on "My business"; no pet needed.
+    var isProvider: Bool { profile?.isProvider == true }
+
     func signOut() async { try? await auth.signOut() }
     func deleteAccount() async throws { try await auth.deleteAccount() }
+}
+
+/// 1.6.2: kept on the phone between "I have a business" sign-up and the first sign-in.
+struct PendingSignup: Codable {
+    let name: String
+    let email: String
+    private static let key = "pawmatch.signupAs"
+    static func load() -> PendingSignup? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(PendingSignup.self, from: $0) }
+    }
+    func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
 }

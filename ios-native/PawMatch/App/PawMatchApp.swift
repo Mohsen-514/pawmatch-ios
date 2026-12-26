@@ -33,7 +33,7 @@ struct RootView: View {
                 AuthView()
             } else if let error = session.loadError, session.pets.isEmpty {
                 ErrorStateView(message: error) { Task { await session.reload() } }
-            } else if session.pets.isEmpty {
+            } else if session.pets.isEmpty && !session.isProvider {
                 AddPetView()
             } else if session.showOwnerIntro {
                 OwnerIntroView()
@@ -46,14 +46,23 @@ struct RootView: View {
 }
 
 struct MainTabView: View {
+    @EnvironmentObject private var session: SessionStore
+
     var body: some View {
         TabView {
-            DiscoverView()
-                .tabItem { Label(t("Discover"), systemImage: "square.stack.fill") }
-            LikedYouView()
-                .tabItem { Label(t("Liked you"), systemImage: "heart") }
-            ChatsView()
-                .tabItem { Label(t("Chats"), systemImage: "bubble.left.and.bubble.right") }
+            // 1.6.2: service providers open on "My business"; swiping and chats appear once they add a pet
+            if session.isProvider {
+                BusinessHomeView()
+                    .tabItem { Label(t("My business"), systemImage: "storefront") }
+            }
+            if !session.pets.isEmpty {
+                DiscoverView()
+                    .tabItem { Label(t("Discover"), systemImage: "square.stack.fill") }
+                LikedYouView()
+                    .tabItem { Label(t("Liked you"), systemImage: "heart") }
+                ChatsView()
+                    .tabItem { Label(t("Chats"), systemImage: "bubble.left.and.bubble.right") }
+            }
             ExploreView()
                 .tabItem { Label(t("Explore"), systemImage: "safari") }
             ProfileView()
