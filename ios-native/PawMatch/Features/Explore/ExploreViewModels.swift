@@ -216,7 +216,8 @@ final class ProviderViewModel: ObservableObject {
     func reset() { done = false; error = nil }
 
     func confirm(uid: String, pet: Pet?) async {
-        guard let p = provider, let pet else { return }
+        guard let p = provider else { return }
+        guard let pet else { error = t("Bookings are for a pet. Add one from Profile."); return }
         busy = true
         defer { busy = false }
         let parts = time.split(separator: ":").compactMap { Int($0) }
@@ -331,7 +332,7 @@ final class CommunityViewModel: ObservableObject {
     }
 
     func post(uid: String, ownerName: String, pet: Pet?) async {
-        guard let pet else { return }
+        guard let pet else { alert = t("Posts in the community come from a pet profile. Add one from Profile."); return }
         if kind == .contest && photo == nil { alert = t("Contest posts need a photo."); return }
         if kind == .adoption && !freeOk { alert = t("Tick the box to confirm there is no price."); return }
         if kind == .lost && pet.lat == nil { alert = t("Add your pet's area in Profile so neighbours nearby see the alert."); return }
