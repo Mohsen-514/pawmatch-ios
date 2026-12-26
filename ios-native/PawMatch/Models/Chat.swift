@@ -11,11 +11,16 @@ struct Match: Identifiable, Hashable, Decodable {
     let readAt: [String: Double]
     let status: String?
     let expiresAt: Double?
+    let createdAt: Double
+    let extended: Bool
 
     /// Nobody wrote within the time limit.
     var isExpired: Bool { lastSender == nil && (expiresAt.map { $0 <= Format.nowMs() } ?? false) }
 
     func otherPetId(myPetIds: Set<String>) -> String? { petIds.first { !myPetIds.contains($0) } ?? petIds.last }
+
+    /// Time left to say hi (24 hours when there is no limit).
+    var msLeft: Double { expiresAt.map { max(0, $0 - Format.nowMs()) } ?? 86_400_000 }
 
     func isUnread(for uid: String) -> Bool {
         guard let sender = lastSender, sender != uid else { return false }
@@ -25,7 +30,7 @@ struct Match: Identifiable, Hashable, Decodable {
     enum CodingKeys: String, CodingKey {
         case id, status
         case petIds = "pet_ids", ownerIds = "owner_ids", lastText = "last_text", lastAt = "last_at"
-        case lastSender = "last_sender", readAt = "read_at", expiresAt = "expires_at"
+        case lastSender = "last_sender", readAt = "read_at", expiresAt = "expires_at", createdAt = "created_at", extended
     }
 
     init(from decoder: Decoder) throws {
@@ -39,11 +44,13 @@ struct Match: Identifiable, Hashable, Decodable {
         readAt = (try? c.decodeIfPresent([String: Double].self, forKey: .readAt)) ?? [:]
         status = try c.decodeIfPresent(String.self, forKey: .status)
         expiresAt = c.flexibleDouble(.expiresAt)
+        createdAt = c.flexibleDouble(.createdAt) ?? lastAt
+        extended = (try? c.decodeIfPresent(Bool.self, forKey: .extended)) ?? false
     }
 
     init(id: String, petIds: [String], ownerIds: [String], lastText: String? = nil, lastAt: Double = 0, lastSender: String? = nil) {
         self.id = id; self.petIds = petIds; self.ownerIds = ownerIds; self.lastText = lastText; self.lastAt = lastAt
-        self.lastSender = lastSender; readAt = [:]; status = nil; expiresAt = nil
+        self.lastSender = lastSender; readAt = [:]; status = nil; expiresAt = nil; createdAt = lastAt; extended = false
     }
 }
 

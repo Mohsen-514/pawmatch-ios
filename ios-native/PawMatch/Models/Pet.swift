@@ -102,9 +102,11 @@ struct NewPet: Encodable {
     var prompts: [Prompt]
     var photo: String
     var city: String
+    var lat: Double? = nil
+    var lng: Double? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, species, kind, breed, age, gender, size, tags, vaccinated, about, prompts, photo, city
+        case name, species, kind, breed, age, gender, size, tags, vaccinated, about, prompts, photo, city, lat, lng
         case ownerName = "owner_name", weightKg = "weight_kg", favActivity = "fav_activity", favFood = "fav_food", lookingFor = "looking_for"
     }
 }
