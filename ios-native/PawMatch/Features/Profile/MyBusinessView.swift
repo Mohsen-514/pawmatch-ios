@@ -74,9 +74,10 @@ final class MyBusinessViewModel: ObservableObject {
         form.lat = (c.latitude * 1e5).rounded() / 1e5; form.lng = (c.longitude * 1e5).rounded() / 1e5
     }
 
-    func save(uid: String) async {
+    @discardableResult
+    func save(uid: String) async -> Bool {
         errors = Self.check(form, price: price, link: link)
-        guard errors.isEmpty else { return }
+        guard errors.isEmpty else { return false }
         busy = true
         defer { busy = false }
         var input = form
@@ -87,8 +88,8 @@ final class MyBusinessViewModel: ObservableObject {
         input.about = input.about.trimmingCharacters(in: .whitespacesAndNewlines)
         let l = link.trimmingCharacters(in: .whitespaces), h = hours.trimmingCharacters(in: .whitespaces), p = price.trimmingCharacters(in: .whitespaces)
         input.link = l.isEmpty ? nil : l; input.hours = h.isEmpty ? nil : h; input.priceFrom = p.isEmpty ? nil : Int(p)
-        do { try await repo.save(uid: uid, input, id: business?.id); editing = false; await load(uid: uid) }
-        catch { alert = t("Not saved") }
+        do { try await repo.save(uid: uid, input, id: business?.id); editing = false; await load(uid: uid); return true }
+        catch { alert = t("Not saved"); return false }
     }
 
     func buy(uid: String) async {
@@ -109,7 +110,10 @@ final class MyBusinessViewModel: ObservableObject {
 }
 
 struct MyBusinessView: View {
+    /// 1.6.2: step 2 of the service provider sign-up
+    var signup = false
     @EnvironmentObject private var session: SessionStore
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var vm = MyBusinessViewModel()
 
     var body: some View {
@@ -133,7 +137,14 @@ struct MyBusinessView: View {
             }
             .padding(18)
         }
-        .navigationTitle(t("My business"))
+        .navigationTitle(signup && vm.business == nil ? t("Tell us about your business") : t("My business"))
+        .toolbar {
+            if signup && vm.business == nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Text(t("Step {n} of {total}", ["n": "2", "total": "2"])).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.muted)
+                }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.load(uid: session.uid) }
         .alert(vm.alert ?? "", isPresented: Binding(get: { vm.alert != nil }, set: { if !$0 { vm.alert = nil } })) { Button(t("OK")) {} }
@@ -142,8 +153,16 @@ struct MyBusinessView: View {
         } message: { Text(t("Owners will no longer see it. You can list again later.")) }
     }
 
+    static func planLine(_ b: Business) -> String {
+        if !b.reviewed { return t("We review your business within 2 working days, then it shows in Explore.") }
+        if let paid = b.paidUntil, paid > Format.nowMs() {
+            return t("{plan} plan until {date}", ["plan": b.plan == "pro" ? "Pro" : "Basic", "date": Format.date(paid)])
+        }
+        return t("Free until {date}", ["date": Format.date(b.freeUntil)])
+    }
+
     private func card(_ b: Business) -> some View {
-        let live = b.liveUntil > Format.nowMs()
+        let live = b.isLive
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading) {
@@ -151,12 +170,10 @@ struct MyBusinessView: View {
                     Text(t(b.type) + " · " + b.area).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Text(live ? t("Live") : t("Hidden")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 3).background(live ? Theme.ok : Theme.no).clipShape(Capsule())
+                Text(!b.reviewed ? t("Under review") : live ? t("Live") : t("Hidden")).font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 3).background(!b.reviewed ? Theme.ink : live ? Theme.ok : Theme.no).clipShape(Capsule())
             }
-            Text((b.paidUntil ?? 0) > Format.nowMs()
-                 ? t("{plan} plan until {date}", ["plan": b.plan == "pro" ? "Pro" : "Basic", "date": Format.date(b.paidUntil ?? 0)])
-                 : t("Free until {date}", ["date": Format.date(b.freeUntil)])).font(.system(size: 16)).padding(.top, 6)
+            Text(Self.planLine(b)).font(.system(size: 16)).padding(.top, 6)
             Text(b.verified ? t("Verified by PawMatch ✓") : t("Not verified yet: send your papers to get the badge")).foregroundStyle(Theme.muted)
             Text(b.lat != nil ? t("Location pinned ✓") : t("No map pin yet: add it so owners get exact directions")).foregroundStyle(Theme.muted)
             HStack(spacing: 8) {
@@ -229,8 +246,14 @@ struct MyBusinessView: View {
             label("About your business")
             TextField(t("What you offer, who you are"), text: $vm.form.about, axis: .vertical).lineLimit(3...6)
                 .padding(14).background(Theme.soft).clipShape(RoundedRectangle(cornerRadius: 14))
-            BusyButton(title: vm.business == nil ? t("List my business") : t("Save changes"), busy: vm.busy) { Task { await vm.save(uid: session.uid) } }
-                .padding(.top, 18).accessibilityIdentifier("biz-save")
+            BusyButton(title: vm.business == nil ? t("Send for review") : t("Save changes"), busy: vm.busy) {
+                let isNew = vm.business == nil
+                Task { if await vm.save(uid: session.uid), isNew, signup { dismiss() } }
+            }
+            .padding(.top, 18).accessibilityIdentifier("biz-save")
+            if vm.business == nil {
+                Text(t("We review the business before it shows in Explore.")).font(.system(size: 12)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
+            }
             if vm.business != nil { Button(t("Cancel")) { vm.editing = false }.buttonStyle(.pm(.ghost)) }
         }
     }

@@ -74,7 +74,7 @@ final class ProfileViewModel: ObservableObject {
     }
 
     var nameError: String? { Validation.name(name, max: 40) }
-    var cityError: String? { Validation.text(city, min: 3, max: 60) }
+    var cityError: String? { city.isEmpty ? nil : Validation.text(city, min: 3, max: 60) }
 
     func saveDetails(uid: String, session: SessionStore) async {
         guard nameError == nil, cityError == nil else { return }
@@ -103,7 +103,7 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if let pet = session.activePet { content(pet) }
+                if let pet = session.activePet { content(pet) } else { providerContent }
             }
             .navigationTitle(t("Profile"))
             .navigationBarTitleDisplayMode(.inline)
@@ -292,6 +292,29 @@ struct ProfileView: View {
         .padding(.horizontal, 18).padding(.bottom, 40)
     }
 
+    /// 1.6.2: a service provider account with no pet yet.
+    private var providerContent: some View {
+        let name = session.profile?.name ?? ""
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 6) {
+                InitialAvatar(name: name.isEmpty ? "?" : name, size: 96)
+                Text(name.isEmpty ? t("Service provider") : name).font(.system(size: 26, weight: .heavy)).padding(.top, 8)
+                Text(t("Service provider account") + " · " + (session.user?.email ?? "")).font(.system(size: 14)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity).padding(.top, 8)
+            sec("Settings")
+            HStack { Label(t("Language"), systemImage: "globe"); Spacer(); LanguagePicker() }.padding(.vertical, 8)
+            Divider()
+            row("storefront", t("My business")) { AnyView(MyBusinessView()) }
+            actionRow("pawprint", t("Add a pet (optional)")) { addPet = true }
+            actionRow("person", t("My details")) { vm.name = session.profile?.name ?? ""; vm.city = session.profile?.city ?? ""; vm.editMe = true }
+            actionRow("rectangle.portrait.and.arrow.right", t("Sign out")) { vm.askSignOut = true }
+            actionRow("xmark.circle", t("Delete my account")) { vm.askDelete = true }
+            Text("PawMatch \(Config.appVersion) · Swift").font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.top, 14)
+        }
+        .padding(.horizontal, 18).padding(.bottom, 40)
+    }
+
     @ViewBuilder private func ownerPart(_ pet: Pet) -> some View {
         sec("My pets")
         ScrollView(.horizontal, showsIndicators: false) {
@@ -341,14 +364,19 @@ struct ProfileView: View {
         }
     }
 
+    static func bizState(_ b: Business) -> String {
+        if !b.reviewed { return t("Under review") + "." }
+        if b.liveUntil > Format.nowMs() { return t("Live until {date}.", ["date": Format.date(b.liveUntil)]) }
+        return t("Hidden: choose a plan to show it again.")
+    }
+
     private var providerPart: some View {
         VStack(alignment: .leading, spacing: 10) {
             let b = vm.business
             Text(b?.name ?? t("List your pet business")).font(.system(size: 22, weight: .heavy))
             Group {
                 if let b {
-                    Text(t(b.type) + " · " + b.area + ". " + (b.liveUntil > Format.nowMs()
-                        ? t("Live until {date}.", ["date": Format.date(b.liveUntil)]) : t("Hidden: choose a plan to show it again.")))
+                    Text(t(b.type) + " · " + b.area + ". " + Self.bizState(b))
                 } else {
                     Text(t("Vets, groomers, pet shops, walkers, trainers and boarding: get found by pet owners in Egypt. Free for 2 months."))
                 }
