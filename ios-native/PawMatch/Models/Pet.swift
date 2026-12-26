@@ -119,6 +119,30 @@ enum PetOptions {
                              "Hide and seek", "Cuddles", "Car rides", "Singing", "Digging", "Exploring outside"]
     static let foods = ["Chicken", "Fish", "Beef", "Dry food", "Wet food", "Cheese", "Carrots", "Fruit", "Seeds", "Hay and greens", "Insects", "Special treats"]
 
+    /// 1.6.3: favourites that make sense for each kind of animal (same lists as the Android app).
+    static let activitiesBySpecies: [String: [String]] = [
+        "Dog": ["Playing fetch", "Long walks", "Running", "Swimming", "Chasing toys", "Hide and seek", "Digging", "Car rides", "Cuddles", "Napping in the sun", "Exploring outside"],
+        "Cat": ["Chasing toys", "Climbing", "Watching birds", "Hide and seek", "Scratching posts", "Napping in the sun", "Cuddles", "Exploring outside"],
+        "Rabbit": ["Hopping around", "Digging", "Hide and seek", "Cuddles", "Napping in the sun", "Exploring outside"],
+        "Bird": ["Singing", "Flying around", "Learning words", "Climbing", "Bathing", "Playing with toys", "Cuddles"],
+        "Hamster": ["Running on the wheel", "Exploring tunnels", "Digging", "Hide and seek", "Climbing", "Napping"],
+        "Turtle": ["Swimming", "Napping in the sun", "Exploring outside", "Digging"],
+        "Fish": ["Swimming", "Exploring the tank", "Hiding in plants", "Chasing bubbles"],
+        "Horse": ["Long walks", "Running", "Jumping", "Grooming time", "Exploring outside", "Cuddles"],
+    ]
+    static let foodsBySpecies: [String: [String]] = [
+        "Dog": ["Chicken", "Beef", "Fish", "Dry food", "Wet food", "Carrots", "Cheese", "Special treats"],
+        "Cat": ["Chicken", "Fish", "Dry food", "Wet food", "Special treats"],
+        "Rabbit": ["Hay and greens", "Carrots", "Fruit", "Pellets", "Special treats"],
+        "Bird": ["Seeds", "Fruit", "Hay and greens", "Insects", "Special treats"],
+        "Hamster": ["Seeds", "Fruit", "Carrots", "Hay and greens", "Pellets", "Insects"],
+        "Turtle": ["Hay and greens", "Fruit", "Insects", "Fish", "Pellets"],
+        "Fish": ["Flakes", "Pellets", "Live food", "Hay and greens"],
+        "Horse": ["Hay and greens", "Carrots", "Fruit", "Special treats"],
+    ]
+    static func activities(for species: String) -> [String] { activitiesBySpecies[species] ?? activities }
+    static func foods(for species: String) -> [String] { foodsBySpecies[species] ?? foods }
+
     /// Normal weight range per species (kg), as in the other app.
     static let weightRange: [String: (Double, Double)] = [
         "Dog": (0.5, 100), "Cat": (0.5, 15), "Rabbit": (0.3, 10), "Bird": (0.01, 3), "Hamster": (0.02, 0.3),
