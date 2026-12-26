@@ -29,13 +29,17 @@ struct UserProfile: Decodable, Equatable {
     let ownerVisibility: OwnerVisibility
     let ownerOn: Bool
     let verified: Bool
+    /// 1.6.2: "provider" = signed up to list a business (no pet needed)
+    let accountType: String
+
+    var isProvider: Bool { accountType == "provider" }
 
     /// Gold or Premium that has not ended.
     var isGold: Bool { tier != "silver" && (tierUntil ?? 0) > Format.nowMs() }
 
     enum CodingKeys: String, CodingKey {
         case id, name, city, tier, bio, experience, photo
-        case tierUntil = "tier_until", ownerVisibility = "owner_visibility", ownerOn = "owner_profile_on", verified = "phone_verified"
+        case tierUntil = "tier_until", ownerVisibility = "owner_visibility", ownerOn = "owner_profile_on", verified = "phone_verified", accountType = "account_type"
     }
 
     init(from decoder: Decoder) throws {
@@ -51,11 +55,12 @@ struct UserProfile: Decodable, Equatable {
         ownerVisibility = (try? c.decodeIfPresent(OwnerVisibility.self, forKey: .ownerVisibility)) ?? .match
         ownerOn = (try? c.decodeIfPresent(Bool.self, forKey: .ownerOn)) ?? false
         verified = (try? c.decodeIfPresent(Bool.self, forKey: .verified)) ?? false
+        accountType = (try? c.decodeIfPresent(String.self, forKey: .accountType)) == "provider" ? "provider" : "owner"
     }
 
-    init(id: String, name: String, city: String = "", ownerOn: Bool = false) {
+    init(id: String, name: String, city: String = "", ownerOn: Bool = false, accountType: String = "owner") {
         self.id = id; self.name = name; self.city = city; tier = "silver"; tierUntil = nil; bio = ""; experience = ""
-        photo = nil; ownerVisibility = .match; self.ownerOn = ownerOn; verified = false
+        photo = nil; ownerVisibility = .match; self.ownerOn = ownerOn; verified = false; self.accountType = accountType
     }
 }
 

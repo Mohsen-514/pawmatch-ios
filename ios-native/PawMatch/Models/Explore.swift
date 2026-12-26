@@ -175,12 +175,15 @@ struct Business: Identifiable, Decodable, Hashable {
     let freeUntil: Double
     let paidUntil: Double?
     let verified: Bool
+    /// 1.6.2: set by the PawMatch team; a new listing shows in Explore only after review
+    let reviewed: Bool
 
     var liveUntil: Double { max(freeUntil, paidUntil ?? 0) }
+    var isLive: Bool { reviewed && liveUntil > Format.nowMs() }
     static let types = ["Pet shop / market", "Vet clinic", "Grooming", "Training", "Boarding", "Walking", "Pet food and supplies", "Other"]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, type, area, address, phone, link, hours, about, lat, lng, plan, verified
+        case id, name, type, area, address, phone, link, hours, about, lat, lng, plan, verified, reviewed
         case ownerId = "owner_id", priceFrom = "price_from", freeUntil = "free_until", paidUntil = "paid_until"
     }
     init(from decoder: Decoder) throws {
@@ -202,6 +205,7 @@ struct Business: Identifiable, Decodable, Hashable {
         freeUntil = c.flexibleDouble(.freeUntil) ?? 0
         paidUntil = c.flexibleDouble(.paidUntil)
         verified = (try? c.decodeIfPresent(Bool.self, forKey: .verified)) ?? false
+        reviewed = (try? c.decodeIfPresent(Bool.self, forKey: .reviewed)) ?? true
     }
 }
 
