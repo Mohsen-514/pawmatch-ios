@@ -187,3 +187,65 @@ struct OwnerEditView: View {
         }
     }
 }
+
+/// Optional last step after the first pet profile. "Skip for now" is always there.
+struct OwnerIntroView: View {
+    @EnvironmentObject private var session: SessionStore
+    @State private var edit = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Text(t("Last step")).foregroundStyle(Theme.muted)
+                            Spacer()
+                            Text(t("Optional")).font(.system(size: 12, weight: .bold)).padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(Theme.honeySoft).clipShape(Capsule())
+                        }
+                        Text(t("Introduce yourself")).font(.system(size: 30, weight: .heavy)).padding(.top, 14)
+                        Text(t("A short profile about you as the pet owner helps people feel safe before they contact you."))
+                            .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.top, 8)
+                        point("checkmark.shield", t("More trust."), t("People know who is behind the pet, so they reach out with confidence."))
+                        point("eye", t("You are in control."), t("Show it to everyone, only after a match, or to nobody."))
+                        point("lock", t("No private details."), t("No phone number and no address, only what you want to say."))
+                        let name = session.profile?.name ?? ""
+                        HStack(spacing: 12) {
+                            InitialAvatar(name: name, size: 46)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(session.activePet.map { t("{owner} · {pet}'s human", ["owner": name, "pet": $0.name]) } ?? name)
+                                    .font(.system(size: 16, weight: .bold)).lineLimit(1)
+                                Text(session.profile?.city ?? "").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            }
+                            Spacer()
+                        }
+                        .padding(14).overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line)).padding(.top, 26)
+                        Text(t("This is how your profile looks to others")).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity).padding(.top, 6)
+                    }
+                    .padding(22)
+                }
+                VStack(spacing: 6) {
+                    Button(t("Make my profile")) { edit = true }.buttonStyle(.pm(.honey)).accessibilityIdentifier("owner-intro-make")
+                    Button(t("Skip for now")) { session.showOwnerIntro = false }.buttonStyle(.pm(.ghost)).accessibilityIdentifier("owner-intro-skip")
+                    Text(t("You can do it any time from Profile.")).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                }
+                .padding(22).padding(.top, -14)
+            }
+            .navigationDestination(isPresented: $edit) { OwnerEditView(profile: session.profile) }
+            .onChange(of: session.profile?.ownerOn) { on in if on == true { session.showOwnerIntro = false } }
+        }
+    }
+
+    private func point(_ icon: String, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).frame(width: 40, height: 40).background(Theme.soft).clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 16, weight: .bold))
+                Text(text).foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.top, 18)
+    }
+}
