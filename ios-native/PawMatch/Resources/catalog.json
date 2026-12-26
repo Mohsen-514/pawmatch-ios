@@ -1,0 +1,89 @@
+{
+ "prompts": [
+  "My perfect playdate",
+  "The way to my heart",
+  "Looking for",
+  "Dealbreaker",
+  "Fun fact",
+  "My party trick",
+  "Favourite snack",
+  "A perfect Sunday",
+  "Green flag",
+  "Currently learning"
+ ],
+ "openers": [
+  "What is your pet’s favourite park?",
+  "Playdate this weekend?",
+  "What treat never fails?",
+  "Morning or evening walks?"
+ ],
+ "reportReasons": [
+  "Fake profile",
+  "Inappropriate photos",
+  "Rude or unsafe behaviour",
+  "Selling animals",
+  "Something else"
+ ],
+ "providers": [
+  {
+   "id": "s1",
+   "photo": "https://res.cloudinary.com/xdzhbz0f/image/upload/f_auto,q_auto,w_720/v1797761501/lfhtdsotv8aiqhfoojcc.jpg",
+   "cat": "Grooming",
+   "name": "Fluffy Cuts Studio",
+   "rate": 4.9,
+   "rev": 212,
+   "price": 350,
+   "unit": "session",
+   "area": "Maadi",
+   "desc": "Bath, haircut, nails and ear cleaning by certified groomers. Gentle with nervous pets."
+  },
+  {
+   "id": "s2",
+   "photo": "https://res.cloudinary.com/xdzhbz0f/image/upload/f_auto,q_auto,w_720/v1797761502/oazzohpk5edkvfqdy5jp.jpg",
+   "cat": "Vet",
+   "name": "Dr. Hala Vet Clinic",
+   "rate": 4.8,
+   "rev": 530,
+   "price": 400,
+   "unit": "visit",
+   "area": "Zamalek",
+   "desc": "Check-ups, vaccinations and small procedures. Late emergency line."
+  },
+  {
+   "id": "s3",
+   "photo": "https://res.cloudinary.com/xdzhbz0f/image/upload/f_auto,q_auto,w_720/v1797761504/b8c6rgfn0n0qi9sjdyfb.jpg",
+   "cat": "Walking",
+   "name": "Happy Tails Walkers",
+   "rate": 4.7,
+   "rev": 96,
+   "price": 120,
+   "unit": "walk",
+   "area": "New Cairo",
+   "desc": "45-minute walks with GPS route and photo updates."
+  },
+  {
+   "id": "s4",
+   "photo": "https://res.cloudinary.com/xdzhbz0f/image/upload/f_auto,q_auto,w_720/v1797761505/ghu9mvgpuddt4rxgv5p5.jpg",
+   "cat": "Training",
+   "name": "Good Boy Academy",
+   "rate": 4.9,
+   "rev": 148,
+   "price": 600,
+   "unit": "session",
+   "area": "Sheikh Zayed",
+   "desc": "Obedience, leash manners and puppy basics with positive training."
+  },
+  {
+   "id": "s5",
+   "photo": "https://res.cloudinary.com/xdzhbz0f/image/upload/f_auto,q_auto,w_720/v1797761506/kgzijcjidy2i2zb7t5ys.jpg",
+   "cat": "Boarding",
+   "name": "Paws Hotel",
+   "rate": 4.6,
+   "rev": 77,
+   "price": 450,
+   "unit": "night",
+   "area": "6th of October",
+   "desc": "Air-conditioned suites, garden play time and daily video calls."
+  }
+ ]
+}
