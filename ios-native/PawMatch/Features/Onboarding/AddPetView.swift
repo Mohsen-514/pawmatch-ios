@@ -1,6 +1,19 @@
 import PhotosUI
 import SwiftUI
 
+/// Edit an existing pet: the same form, filled in.
+struct PetEditView: View {
+    let pet: Pet
+    @EnvironmentObject private var session: SessionStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        AddPetForm(vm: AddPetViewModel(pet: pet, uid: session.uid, profile: session.profile), closable: true) {
+            Task { await session.reload(); dismiss() }
+        }
+    }
+}
+
 struct AddPetView: View {
     @EnvironmentObject private var session: SessionStore
     @Environment(\.dismiss) private var dismiss
@@ -8,12 +21,16 @@ struct AddPetView: View {
 
     var body: some View {
         AddPetForm(vm: AddPetViewModel(uid: session.uid, profile: session.profile), closable: closable) {
-            Task { await session.reload(); if closable { dismiss() } }
+            Task {
+                if session.pets.isEmpty && session.profile?.ownerOn != true { session.showOwnerIntro = true }
+                await session.reload()
+                if closable { dismiss() }
+            }
         }
     }
 }
 
-private struct AddPetForm: View {
+struct AddPetForm: View {
     @StateObject var vm: AddPetViewModel
     let closable: Bool
     let onDone: () -> Void
@@ -30,7 +47,7 @@ private struct AddPetForm: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(t("Create your pet's profile")).font(.system(size: 28, weight: .heavy))
+                    Text(vm.editing == nil ? t("Create your pet's profile") : t("Edit profile")).font(.system(size: 28, weight: .heavy))
 
                     if vm.needsOwner {
                         SectionTitle(text: t("Your name"))
@@ -86,10 +103,41 @@ private struct AddPetForm: View {
                         .lineLimit(3...6).padding(14).background(Theme.soft).clipShape(RoundedRectangle(cornerRadius: 14))
                     FieldError(text: vm.err("about"))
 
+                    SectionTitle(text: t("Prompts"))
+                    ForEach(0..<2, id: \.self) { i in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Menu {
+                                ForEach(AddPetViewModel.promptChoices, id: \.self) { q in Button(t(q)) { vm.setPrompt(i, q: q) } }
+                            } label: {
+                                HStack {
+                                    Text(i < vm.prompts.count && !vm.prompts[i].q.isEmpty ? t(vm.prompts[i].q) : t("Choose a prompt")).font(.system(size: 15, weight: .bold))
+                                    Image(systemName: "chevron.down")
+                                }
+                                .foregroundStyle(Theme.ink)
+                            }
+                            TextField(t("Your answer"), text: Binding(get: { i < vm.prompts.count ? vm.prompts[i].a : "" }, set: { vm.setPrompt(i, a: $0) }))
+                                .padding(12).background(Theme.soft).clipShape(RoundedRectangle(cornerRadius: 12))
+                                .accessibilityIdentifier("prompt-\(i)")
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    FieldError(text: vm.err("prompts"))
+
+                    SectionTitle(text: t("Area for \"near you\""))
+                    HStack {
+                        Text(vm.lat != nil ? t("Area saved") : t("Not set")).font(.system(size: 15)).foregroundStyle(vm.lat != nil ? Theme.ok : Theme.muted)
+                        Spacer()
+                        Button { Task { await vm.useLocation() } } label: {
+                            Label(vm.locating ? t("Finding…") : t("Use my location"), systemImage: "location").font(.system(size: 14, weight: .bold))
+                        }
+                        .accessibilityIdentifier("pet-location")
+                    }
+                    Text(t("Only an approximate area is saved, never your address.")).font(.system(size: 12)).foregroundStyle(Theme.muted)
+
                     if let e = vm.error { Text(e).foregroundStyle(Theme.no).font(.system(size: 14, weight: .semibold)) }
                     if vm.tried && !vm.errors.isEmpty { Text(t("Please fix the fields marked in red.")).foregroundStyle(Theme.no).font(.system(size: 14, weight: .semibold)) }
 
-                    BusyButton(title: t("Start swiping"), kind: .honey, busy: vm.busy) {
+                    BusyButton(title: vm.editing == nil ? t("Start swiping") : t("Save"), kind: .honey, busy: vm.busy) {
                         Task { if await vm.save() { onDone() } }
                     }
                     .padding(.top, 16).accessibilityIdentifier("pet-save")
