@@ -29,5 +29,13 @@ enum Format {
         return f.string(from: d)
     }
 
+    /// Date like "26 Dec 2026".
+    static func date(_ ms: Double) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L10n.shared.isRTL ? "ar_EG" : "en_GB")
+        f.dateFormat = "d MMM yyyy"
+        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
     static func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
 }
