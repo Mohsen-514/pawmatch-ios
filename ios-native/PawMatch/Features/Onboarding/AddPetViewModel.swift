@@ -58,6 +58,13 @@ final class AddPetViewModel: ObservableObject {
         tags = Set(pet.tags); about = pet.about; photoURL = pet.photo; prompts = pet.prompts; lat = pet.lat; lng = pet.lng
     }
 
+    /// Keeps only favourites that fit the new kind of animal.
+    func pickSpecies(_ s: String) {
+        species = s
+        if !favActivity.isEmpty && !PetOptions.activities(for: s).contains(favActivity) { favActivity = "" }
+        if !favFood.isEmpty && !PetOptions.foods(for: s).contains(favFood) { favFood = "" }
+    }
+
     static let promptChoices = ExploreContent.shared.prompts
 
     func setPrompt(_ i: Int, q: String? = nil, a: String? = nil) {

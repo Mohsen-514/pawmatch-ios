@@ -62,7 +62,7 @@ struct AddPetForm: View {
                     PMField(placeholder: t("Luna"), text: $vm.name).accessibilityIdentifier("pet-name"); FieldError(text: vm.err("name"))
 
                     SectionTitle(text: t("What kind of pet?"))
-                    FlowLayout { ForEach(PetOptions.species, id: \.self) { s in Chip(title: t(s), on: vm.species == s) { vm.species = s } } }
+                    FlowLayout { ForEach(PetOptions.species, id: \.self) { s in Chip(title: t(s), on: vm.species == s) { vm.pickSpecies(s) } } }
                     if vm.species == "Other" { PMField(placeholder: t("Guinea pig"), text: $vm.kind); FieldError(text: vm.err("kind")) }
 
                     SectionTitle(text: t("Breed"))
@@ -88,10 +88,10 @@ struct AddPetForm: View {
                     Toggle(t("Vaccinated"), isOn: $vm.vaccinated).font(.system(size: 16, weight: .semibold)).padding(.top, 12)
 
                     SectionTitle(text: t("Favourite activity"))
-                    FlowLayout { ForEach(PetOptions.activities, id: \.self) { a in Chip(title: t(a), on: vm.favActivity == a) { vm.favActivity = a } } }
+                    FlowLayout { ForEach(PetOptions.activities(for: vm.species), id: \.self) { a in Chip(title: t(a), on: vm.favActivity == a) { vm.favActivity = a } } }
                     FieldError(text: vm.err("act"))
                     SectionTitle(text: t("Favourite food"))
-                    FlowLayout { ForEach(PetOptions.foods, id: \.self) { f in Chip(title: t(f), on: vm.favFood == f) { vm.favFood = f } } }
+                    FlowLayout { ForEach(PetOptions.foods(for: vm.species), id: \.self) { f in Chip(title: t(f), on: vm.favFood == f) { vm.favFood = f } } }
                     FieldError(text: vm.err("food"))
 
                     SectionTitle(text: t("Personality"))
